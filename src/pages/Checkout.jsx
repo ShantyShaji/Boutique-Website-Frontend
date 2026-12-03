@@ -14,6 +14,7 @@ function Checkout() {
   const [placingOrder, setPlacingOrder] = useState(false);
   const [error, setError] = useState("");
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("COD");
 
   const [form, setForm] = useState({
     fullName: "",
@@ -84,7 +85,7 @@ function Checkout() {
           state: form.state,
           pincode: form.pincode,
         },
-        paymentMethod: "COD",
+        paymentMethod,
         notes: form.notes,
       });
 
@@ -166,7 +167,7 @@ function Checkout() {
                 Payment
               </dt>
               <dd className="text-[13.5px] text-stone-600">
-                Cash on Delivery
+               {placedOrder.paymentMethod === "ONLINE" ? "Online Payment" : "Cash on Delivery"}
               </dd>
             </div>
           </dl>
@@ -256,7 +257,7 @@ function Checkout() {
             Checkout<span className="italic text-[#1f3a34]/80">.</span>
           </h1>
           <p className="mt-2 text-[14.5px] text-stone-500">
-            {totalItems} {totalItems === 1 ? "piece" : "pieces"} · Cash on delivery available
+            {totalItems} {totalItems === 1 ? "piece" : "pieces"} · Choose your preferred payment method
           </p>
         </header>
 
@@ -442,33 +443,75 @@ function Checkout() {
             </div>
 
             {/* Payment card */}
-            <div className="relative rounded-[28px] border border-[#eae5db] bg-[#fbfaf6] p-6 shadow-[0_20px_60px_-30px_rgba(22,32,29,0.2)] sm:p-8">
-              <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#1f3a34]/25 to-transparent" />
+           {/* Payment card */}
+<div className="relative rounded-[28px] border border-[#eae5db] bg-[#fbfaf6] p-6 shadow-[0_20px_60px_-30px_rgba(22,32,29,0.2)] sm:p-8">
+  <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#1f3a34]/25 to-transparent" />
 
-              <div className="flex items-center gap-3">
-                <span className="text-[10.5px] italic text-stone-400">02</span>
-                <span className="h-px flex-1 bg-[#eae5db]" />
-                <span className="text-[10.5px] font-medium uppercase tracking-[0.28em] text-[#1f3a34]/70">
-                  Payment method
-                </span>
-              </div>
+  <div className="flex items-center gap-3">
+    <span className="text-[10.5px] italic text-stone-400">02</span>
+    <span className="h-px flex-1 bg-[#eae5db]" />
+    <span className="text-[10.5px] font-medium uppercase tracking-[0.28em] text-[#1f3a34]/70">
+      Payment method
+    </span>
+  </div>
 
-              <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#1f3a34]/20 bg-[#1f3a34]/5 p-4">
-                <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[#1f3a34] text-white">
-                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </span>
-                <div>
-                  <p className="text-[14px] font-medium text-[#16201d]">
-                    Cash on delivery
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-stone-500">
-                    Pay in cash or UPI when your order arrives.
-                  </p>
-                </div>
-              </div>
-            </div>
+  <div className="mt-6 space-y-3">
+
+    {/* Cash on Delivery */}
+    <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
+      paymentMethod === "COD"
+        ? "border-[#1f3a34] bg-[#1f3a34]/5"
+        : "border-[#eae5db] hover:border-stone-400"
+    }`}>
+      <input
+        type="radio"
+        name="paymentMethod"
+        value="COD"
+        checked={paymentMethod === "COD"}
+        onChange={(e) => setPaymentMethod(e.target.value)}
+        className="mt-1 accent-[#1f3a34]"
+      />
+
+      <div>
+        <p className="text-[14px] font-medium text-[#16201d]">
+          Cash on Delivery
+        </p>
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-stone-500">
+          Pay in cash or UPI when your order arrives.
+        </p>
+      </div>
+    </label>
+
+    {/* Online Payment */}
+    <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
+      paymentMethod === "ONLINE"
+        ? "border-[#1f3a34] bg-[#1f3a34]/5"
+        : "border-[#eae5db] hover:border-stone-400"
+    }`}>
+      <input
+        type="radio"
+        name="paymentMethod"
+        value="ONLINE"
+        checked={paymentMethod === "ONLINE"}
+        onChange={(e) => setPaymentMethod(e.target.value)}
+        className="mt-1 accent-[#1f3a34]"
+      />
+
+      <div>
+        <p className="text-[14px] font-medium text-[#16201d]">
+          Online Payment
+        </p>
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-stone-500">
+          Complete your full payment online.
+        </p>
+        <p className="mt-2 text-[11px] font-medium text-amber-800">
+          Demo payment for testing
+        </p>
+      </div>
+    </label>
+
+  </div>
+</div>
 
             {/* Submit */}
             <button

@@ -682,36 +682,46 @@ function SavedDesigns() {
                                 </div>
                               )}
 
-                              {request.quoteStatus === "ACCEPTED" && (
-                                <div className="mt-4">
-                                  <p className="text-[12.5px] font-medium text-emerald-700">
-                                    ✓ You have accepted this quotation.
-                                  </p>
+                              
+{request.quoteStatus === "ACCEPTED" && (
+  <div className="mt-4">
+    <p className="text-[12.5px] font-medium text-emerald-700">
+      ✓ You have accepted this quotation.
+    </p>
 
-                                  {request.paymentStatus === "ADVANCE_PAID" ? (
-                                    <div className="mt-3 rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3.5">
-                                      <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-800">
-                                        ✓ Advance paid
-                                      </p>
-                                      <p className="mt-1 text-[13px] text-emerald-700">
-                                        Paid: ₹{Number(request.paidAdvance || 0).toLocaleString("en-IN")}
-                                      </p>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => simulateAdvancePayment(request.id, request.advanceAmount)}
-                                      disabled={payingId === request.id}
-                                      className="mt-3 rounded-full px-5 py-2.5 text-[12.5px] font-medium text-white shadow-sm transition-all hover:opacity-90 disabled:opacity-50"
-                                      style={{ backgroundColor: ACCENT }}
-                                    >
-                                      {payingId === request.id
-                                        ? "Processing…"
-                                        : `Pay advance · ₹${Number(request.advanceAmount || 0).toLocaleString("en-IN")}`}
-                                    </button>
-                                  )}
-                                </div>
-                              )}
+    {["ADVANCE_PAID", "FULLY_PAID"].includes(request.paymentStatus) ? (
+      <div className="mt-3 rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3.5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-800">
+          ✓ Advance paid
+        </p>
+        <p className="mt-1 text-[13px] text-emerald-700">
+          Paid: ₹{Number(request.paidAdvance || 0).toLocaleString("en-IN")}
+        </p>
+
+        {request.paymentStatus === "FULLY_PAID" && (
+          <p className="mt-2 text-[12px] font-semibold text-emerald-800">
+            ✓ Full payment completed. No further payment required.
+          </p>
+        )}
+      </div>
+    ) : (
+      <button
+        type="button"
+        onClick={() =>
+          simulateAdvancePayment(request.id, request.advanceAmount)
+        }
+        disabled={payingId === request.id}
+        className="mt-3 rounded-full px-5 py-2.5 text-[12.5px] font-medium text-white shadow-sm transition-all hover:opacity-90 disabled:opacity-50"
+        style={{ backgroundColor: ACCENT }}
+      >
+        {payingId === request.id
+          ? "Processing…"
+          : `Pay advance · ₹${Number(request.advanceAmount || 0).toLocaleString("en-IN")}`}
+      </button>
+    )}
+  </div>
+)}
+
 
                               {request.quoteStatus === "DECLINED" && (
                                 <p className="mt-4 text-[12.5px] font-medium text-red-700">
@@ -736,7 +746,7 @@ function SavedDesigns() {
                                 </div>
                               ) : (
                                 request.paymentStatus === "ADVANCE_PAID" &&
-                                request.productionStatus === "SHIPPED" && (
+request.productionStatus === "READY_FOR_DELIVERY" && (
                                   <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/70 p-4">
                                     <h3 className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
                                       Balance due

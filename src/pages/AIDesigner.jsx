@@ -1,14 +1,19 @@
-
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, LoaderCircle, Sparkles } from "lucide-react";
+import { ArrowUp, LoaderCircle } from "lucide-react";
 import api from "../services/api";
+
+const suggestions = [
+  "A silk saree for a winter wedding",
+  "A lehenga in sage and gold",
+  "Office kurta set in cotton",
+];
 
 export default function AIDesigner() {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
       content:
-        "Namaste! ✨ Welcome to our boutique. I'm your AI Fashion Designer. What outfit would you like to create today?",
+        "Namaste! Welcome to our boutique. I'm your AI fashion designer. What outfit would you like to create today?",
     },
   ]);
 
@@ -28,22 +33,17 @@ export default function AIDesigner() {
 
     if (!message || loading) return;
 
-    const updatedMessages = [
-      ...messages,
-      { role: "user", content: message },
-    ];
+    const updatedMessages = [...messages, { role: "user", content: message }];
 
     setMessages(updatedMessages);
     setInput("");
     setLoading(true);
 
     try {
-      const history = updatedMessages
-        .slice(0, -1)
-        .map((item) => ({
-          role: item.role,
-          content: item.content,
-        }));
+      const history = updatedMessages.slice(0, -1).map((item) => ({
+        role: item.role,
+        content: item.content,
+      }));
 
       const response = await api.post("/ai-designer/chat", {
         message,
@@ -74,94 +74,92 @@ export default function AIDesigner() {
     }
   };
 
+  const AssistantAvatar = () => (
+    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#1f3a34] font-serif text-sm text-[#e9d8a6]">
+      B
+    </span>
+  );
+
   return (
-    <div className="min-h-screen bg-[#faf7f5] px-4 py-8">
-      <div className="mx-auto max-w-5xl">
-
+    <div className="min-h-screen bg-[#f8f8f5] px-5 py-10 sm:px-8 lg:py-14">
+      <div className="mx-auto max-w-3xl">
         {/* Heading */}
-        <div className="mb-6 text-center">
-          <div className="mb-3 inline-flex rounded-full bg-pink-100 p-3 text-pink-600">
-            <Sparkles size={28} />
-          </div>
-
-          <h1 className="text-3xl font-bold text-gray-800">
-            AI Fashion Designer
+        <header>
+          <h1 className="font-serif text-4xl tracking-tight text-[#16201d] sm:text-5xl">
+            Design your outfit
           </h1>
-
-          <p className="mt-2 text-gray-500">
-            Share your ideas and let's create your dream outfit.
+          <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-stone-500">
+            Describe the fabric, colours and occasion. Our AI designer turns your ideas into a
+            concept you can save.
           </p>
-        </div>
+        </header>
 
         {/* Chat container */}
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-lg">
-
+        <div className="mt-8 overflow-hidden rounded-[28px] border border-stone-200/80 bg-white shadow-sm">
           {/* Chat header */}
-          <div className="flex items-center gap-3 bg-gradient-to-r from-pink-600 to-purple-600 px-5 py-4 text-white">
-            <div className="rounded-full bg-white/20 p-2">
-              <Bot size={25} />
+          <div className="flex items-center gap-3 border-b border-stone-100 px-5 py-4 sm:px-6">
+            <AssistantAvatar />
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-medium text-[#16201d]">Boutique designer</h2>
+              <p className="text-sm text-stone-500">Replies in seconds</p>
             </div>
-
-            <div>
-              <h2 className="font-semibold">Boutique AI Assistant</h2>
-              <p className="text-xs text-pink-100">
-                Your personal fashion designer
-              </p>
-            </div>
-
-            <div className="ml-auto flex items-center gap-2 text-sm">
-              <span className="h-2 w-2 rounded-full bg-green-300"></span>
+            <span className="ml-auto inline-flex items-center gap-2 rounded-full bg-[#e6ece7] px-3 py-1 text-xs font-medium text-[#1f3a34]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Online
-            </div>
+            </span>
           </div>
 
           {/* Messages */}
-          <div className="h-[480px] space-y-5 overflow-y-auto bg-[#fffdfc] p-5">
-
+          <div
+            className="h-[min(520px,calc(100vh-22rem))] min-h-[320px] space-y-5 overflow-y-auto bg-[#fbfbf9] px-5 py-6 sm:px-6"
+            role="log"
+            aria-live="polite"
+          >
             {messages.map((message, index) => {
               const isUser = message.role === "user";
 
               return (
                 <div
                   key={index}
-                  className={`flex items-start gap-3 ${
-                    isUser ? "justify-end" : "justify-start"
-                  }`}
+                  className={`flex items-end gap-3 ${isUser ? "justify-end" : "justify-start"}`}
                 >
-                  {!isUser && (
-                    <div className="rounded-full bg-purple-100 p-2 text-purple-600">
-                      <Bot size={20} />
-                    </div>
-                  )}
+                  {!isUser && <AssistantAvatar />}
 
                   <div
-                    className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
+                    className={`max-w-[82%] whitespace-pre-wrap px-4 py-3 text-[15px] leading-relaxed ${
                       isUser
-                        ? "rounded-tr-none bg-pink-600 text-white"
-                        : "rounded-tl-none bg-gray-100 text-gray-800"
+                        ? "rounded-[22px] rounded-br-md bg-[#1f3a34] text-white"
+                        : "rounded-[22px] rounded-bl-md border border-stone-200/80 bg-white text-[#16201d] shadow-sm"
                     }`}
                   >
                     {message.content}
                   </div>
-
-                  {isUser && (
-                    <div className="rounded-full bg-pink-100 p-2 text-pink-600">
-                      <User size={20} />
-                    </div>
-                  )}
                 </div>
               );
             })}
 
-            {loading && (
-              <div className="flex items-center gap-3">
-                <div className="rounded-full bg-purple-100 p-2 text-purple-600">
-                  <Bot size={20} />
-                </div>
+            {/* Suggestions: shown until the first message is sent */}
+            {messages.length === 1 && !loading && (
+              <div className="flex flex-wrap gap-2 pl-11">
+                {suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setInput(s)}
+                    className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-600 transition hover:border-[#1f3a34] hover:bg-[#e6ece7] hover:text-[#1f3a34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/40"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
 
-                <div className="flex items-center gap-2 rounded-2xl bg-gray-100 px-4 py-3 text-sm text-gray-600">
-                  <LoaderCircle size={16} className="animate-spin" />
-                  Thinking...
+            {loading && (
+              <div className="flex items-end gap-3">
+                <AssistantAvatar />
+                <div className="flex items-center gap-2 rounded-[22px] rounded-bl-md border border-stone-200/80 bg-white px-4 py-3 text-sm text-stone-500 shadow-sm">
+                  <LoaderCircle size={16} className="animate-spin text-[#1f3a34]" />
+                  Sketching ideas…
                 </div>
               </div>
             )}
@@ -170,32 +168,33 @@ export default function AIDesigner() {
           </div>
 
           {/* Message input */}
-          <form
-            onSubmit={sendMessage}
-            className="flex items-center gap-3 border-t border-gray-200 bg-white p-4"
-          >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Describe your dream outfit..."
-              disabled={loading}
-              className="min-w-0 flex-1 rounded-full border border-gray-300 px-5 py-3 text-sm outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-100 disabled:bg-gray-100"
-            />
+          <form onSubmit={sendMessage} className="border-t border-stone-100 bg-white p-4 sm:p-5">
+            <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-white p-1.5 pl-5 shadow-sm transition focus-within:border-[#1f3a34] focus-within:ring-4 focus-within:ring-[#1f3a34]/10">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Describe your dream outfit"
+                aria-label="Describe your outfit"
+                disabled={loading}
+                className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-[#16201d] placeholder-stone-400 outline-none disabled:opacity-60"
+              />
 
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="flex items-center justify-center rounded-full bg-pink-600 p-3 text-white transition hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Send size={20} />
-            </button>
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                aria-label="Send message"
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[#1f3a34] text-white transition hover:bg-[#2a4d44] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1f3a34]/25 active:scale-95 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
+              >
+                <ArrowUp size={20} strokeWidth={2} />
+              </button>
+            </div>
           </form>
         </div>
 
-        <p className="mt-4 text-center text-xs text-gray-500">
-          AI-generated outfit suggestions are concepts. Our boutique team
-          will verify the design before production.
+        <p className="mt-5 text-sm leading-relaxed text-stone-500">
+          These outfit suggestions are concepts. Our boutique team checks every design before
+          production.
         </p>
       </div>
     </div>

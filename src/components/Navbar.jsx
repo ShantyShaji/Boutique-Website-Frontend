@@ -118,12 +118,12 @@ function Navbar() {
                 {l.label}
               </NavLink>
             ))}
-            <a
+            {/* <a
               href="/products#categories"
               className="rounded-full px-4 py-2 text-[13px] font-medium tracking-wide text-stone-600 transition-colors duration-300 hover:text-[#16201d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/30"
             >
               Categories
-            </a>
+            </a> */}
           </div>
 
           {/* Right cluster */}
@@ -232,14 +232,14 @@ function Navbar() {
                   <Chevron />
                 </NavLink>
               ))}
-              <a
+              {/* <a
                 href="/products#categories"
                 onClick={closeMenu}
                 className="group flex items-center justify-between rounded-xl px-3.5 py-3 text-[15px] font-medium text-stone-700 transition-colors hover:bg-stone-50"
               >
                 Categories
                 <Chevron />
-              </a>
+              </a> */}
             </div>
 
             {isLoggedIn && (

@@ -671,7 +671,7 @@ export default function AdminCustomRequests() {
                 )}
 
               {/* Production tracking */}
-              {selectedRequest.paymentStatus === "APPROVED" && (
+              {selectedRequest.paymentStatus === "ADVANCE_PAID" && (
                 <div className="mt-6 rounded-2xl border border-stone-100 bg-white/70 p-5">
                   <div className="flex items-center gap-3">
                     <span className="text-[10.5px] italic text-stone-400">02</span>

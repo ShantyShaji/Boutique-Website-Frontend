@@ -1,14 +1,13 @@
- 
 import { useState, useRef, useEffect } from "react";
 import {
-  Bot,
   X,
-  Send,
+  ArrowUp,
   Sparkles,
-  User,
   LoaderCircle,
   Paperclip,
   Image as ImageIcon,
+  Heart,
+  Check,
 } from "lucide-react";
 import api from "../services/api";
 
@@ -24,6 +23,8 @@ export default function AIDesignerChat() {
   const [savingDesign, setSavingDesign] = useState(false);
   const [savedImageIds, setSavedImageIds] = useState([]);
 
+  const [showTeaser, setShowTeaser] = useState(false);
+
   const fileInputRef = useRef(null);
   const bottomRef = useRef(null);
 
@@ -31,7 +32,7 @@ export default function AIDesignerChat() {
     {
       role: "assistant",
       content:
-        "Namaste! ✨ Welcome to our boutique. I'm your AI Fashion Designer. What outfit would you like to create today?",
+        "Namaste! Welcome to our boutique. I'm your AI fashion designer. What outfit would you like to create today?",
     },
   ]);
 
@@ -41,18 +42,49 @@ export default function AIDesignerChat() {
     }
   }, [messages, loading, generatingImage, isOpen]);
 
+  // Show a short teaser bubble once per session to draw attention to the chat
+  useEffect(() => {
+    let dismissed = false;
+    try {
+      dismissed = sessionStorage.getItem("aiTeaserDismissed") === "1";
+    } catch {
+      /* storage unavailable */
+    }
+    if (isOpen || dismissed) {
+      setShowTeaser(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowTeaser(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
+
+  const dismissTeaser = () => {
+    setShowTeaser(false);
+    try {
+      sessionStorage.setItem("aiTeaserDismissed", "1");
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const openChat = () => {
+    dismissTeaser();
+    setIsOpen(true);
+  };
+
   // Send a message to the AI designer
   const sendMessage = async (e) => {
     e.preventDefault();
 
-    const message = input.trim() || (selectedImage ? "Please analyze this uploaded outfit image and help me design an outfit inspired by it." : "");
+    const message =
+      input.trim() ||
+      (selectedImage
+        ? "Please analyze this uploaded outfit image and help me design an outfit inspired by it."
+        : "");
 
     if (!message || loading || generatingImage) return;
 
-    const updatedMessages = [
-      ...messages,
-      { role: "user", content: message },
-    ];
+    const updatedMessages = [...messages, { role: "user", content: message }];
 
     setMessages(updatedMessages);
     setInput("");
@@ -135,35 +167,22 @@ export default function AIDesignerChat() {
     reader.readAsDataURL(file);
   };
 
-  // Generate an outfit image using Cloudflare Workers AI
   // Generate a new outfit image using the latest design instructions
-const generateOutfitImage = async () => {
-  if (generatingImage || loading) return;
+  const generateOutfitImage = async () => {
+    if (generatingImage || loading) return;
 
-  // Collect all customer requests in chronological order
-  const customerRequests = messages
-    .filter((item) => item.role === "user" && item.content?.trim())
-    .map((item, index) => `${index + 1}. ${item.content}`)
-    .join("\n");
+    // Collect all customer requests in chronological order
+    const customerRequests = messages
+      .filter((item) => item.role === "user" && item.content?.trim())
+      .map((item, index) => `${index + 1}. ${item.content}`)
+      .join("\n");
 
-  // Include recent designer responses for additional design context
-  const designerResponses = messages
-    .filter(
-      (item) =>
-        item.role === "assistant" &&
-        item.content?.trim() &&
-        !item.imageUrl
-    )
-    .slice(-3)
-    .map((item) => item.content)
-    .join("\n");
+    if (!customerRequests) {
+      alert("Please describe the outfit you want to create first.");
+      return;
+    }
 
-  if (!customerRequests) {
-    alert("Please describe the outfit you want to create first.");
-    return;
-  }
-
- const prompt = `
+    const prompt = `
 Create a beautiful, photorealistic bridal outfit based on these customer requirements:
 
 ${customerRequests.slice(-1200)}
@@ -177,224 +196,268 @@ Design requirements:
 - No text, logos or watermarks.
 `.trim();
 
-if (prompt.length > 1800) {
-  alert("Please shorten the outfit description and try again.");
-  return;
-}
-
-  setGeneratingImage(true);
-
-  try {
-    const response = await api.post("/ai-designer/generate-image", {
-      prompt,
-    });
-
-    const generatedImage = response.data.image;
-
-    if (!generatedImage?.data || !generatedImage?.mimeType) {
-      throw new Error("The server did not return a valid image.");
+    if (prompt.length > 1800) {
+      alert("Please shorten the outfit description and try again.");
+      return;
     }
 
-    const imageUrl = `data:${generatedImage.mimeType};base64,${generatedImage.data}`;
+    setGeneratingImage(true);
 
-    setMessages((previous) => [
-      ...previous,
-      {
-        role: "assistant",
-        content:
-          "✨ Here is your updated outfit design preview! You can request more changes or generate another version.",
-        imageUrl,
-      },
-    ]);
-  } catch (error) {
-    console.error("Outfit image generation error:", error);
+    try {
+      const response = await api.post("/ai-designer/generate-image", {
+        prompt,
+      });
 
-    setMessages((previous) => [
-      ...previous,
-      {
-        role: "assistant",
-        content:
-          error.response?.data?.message ||
-          error.message ||
-          "Sorry, I couldn't generate your outfit image. Please try again.",
-      },
-    ]);
-  } finally {
-    setGeneratingImage(false);
-  }
-};
+      const generatedImage = response.data.image;
 
-const hasGeneratedImage = messages.some((message) => message.imageUrl);
+      if (!generatedImage?.data || !generatedImage?.mimeType) {
+        throw new Error("The server did not return a valid image.");
+      }
 
-const saveDesign = async (message) => {
-  if (!message?.imageUrl || savingDesign) return;
+      const imageUrl = `data:${generatedImage.mimeType};base64,${generatedImage.data}`;
 
-  const title = window.prompt(
-    "Enter a name for your outfit design:",
-    "My Custom Outfit"
-  );
+      setMessages((previous) => [
+        ...previous,
+        {
+          role: "assistant",
+          content:
+            "Here is your updated outfit design preview. You can request more changes or generate another version.",
+          imageUrl,
+        },
+      ]);
+    } catch (error) {
+      console.error("Outfit image generation error:", error);
 
-  if (!title?.trim()) return;
+      setMessages((previous) => [
+        ...previous,
+        {
+          role: "assistant",
+          content:
+            error.response?.data?.message ||
+            error.message ||
+            "Sorry, I couldn't generate your outfit image. Please try again.",
+        },
+      ]);
+    } finally {
+      setGeneratingImage(false);
+    }
+  };
 
-  setSavingDesign(true);
+  const hasGeneratedImage = messages.some((message) => message.imageUrl);
 
-  try {
-    await api.post("/saved-designs", {
-      title: title.trim(),
-      description: message.content,
-      imageUrl: message.imageUrl,
-    });
+  const saveDesign = async (message) => {
+    if (!message?.imageUrl || savingDesign) return;
 
-    setSavedImageIds((previous) => [...previous, message.imageUrl]);
-
-    alert("Your outfit design has been saved successfully! ✨");
-  } catch (error) {
-    console.error("Save design error:", error);
-
-    alert(
-      error.response?.data?.message ||
-      "Unable to save your design. Please try again."
+    const title = window.prompt(
+      "Enter a name for your outfit design:",
+      "My Custom Outfit"
     );
-  } finally {
-    setSavingDesign(false);
-  }
-};
+
+    if (!title?.trim()) return;
+
+    setSavingDesign(true);
+
+    try {
+      await api.post("/saved-designs", {
+        title: title.trim(),
+        description: message.content,
+        imageUrl: message.imageUrl,
+      });
+
+      setSavedImageIds((previous) => [...previous, message.imageUrl]);
+
+      alert("Your outfit design has been saved successfully!");
+    } catch (error) {
+      console.error("Save design error:", error);
+
+      alert(
+        error.response?.data?.message ||
+          "Unable to save your design. Please try again."
+      );
+    } finally {
+      setSavingDesign(false);
+    }
+  };
+
+  const busy = loading || generatingImage;
+
+  const Avatar = () => (
+    <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#1f3a34] font-serif text-xs text-[#e9d8a6]">
+      B
+    </span>
+  );
 
   return (
     <>
-      {/* Floating AI button */}
+      {/* Floating button */}
       {!isOpen && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-xl transition hover:scale-110 hover:shadow-2xl"
-          aria-label="Open AI Fashion Designer"
-        >
-          <Sparkles size={29} />
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
+          {/* Teaser bubble */}
+          {showTeaser && (
+            <div
+              role="status"
+              className="relative max-w-[240px] rounded-2xl rounded-br-md border border-stone-200/80 bg-white p-4 pr-9 shadow-xl shadow-[#16201d]/10"
+            >
+              <button
+                type="button"
+                onClick={dismissTeaser}
+                className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-[#16201d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/40"
+                aria-label="Dismiss"
+              >
+                <X size={14} />
+              </button>
+              <p className="text-sm font-medium text-[#16201d]">Can't find the right outfit?</p>
+              <p className="mt-1 text-sm leading-relaxed text-stone-500">
+                Describe it and our AI designer will sketch it for you.
+              </p>
+              <button
+                type="button"
+                onClick={openChat}
+                className="mt-3 text-sm font-medium text-[#1f3a34] underline decoration-[#1f3a34]/30 underline-offset-4 transition hover:decoration-[#1f3a34]"
+              >
+                Start designing
+              </button>
+            </div>
+          )}
 
-          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-green-500" />
-        </button>
+          <div className="relative">
+            {/* Pulsing halo */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 animate-ping rounded-full bg-[#1f3a34]/40 motion-reduce:hidden"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -inset-1.5 animate-pulse rounded-full bg-[#e9d8a6]/50 blur-md motion-reduce:hidden"
+            />
+
+            <button
+              onClick={openChat}
+              className="group relative flex items-center gap-2.5 rounded-full bg-[#1f3a34] py-3.5 pl-4 pr-5 text-white shadow-xl shadow-[#1f3a34]/30 transition hover:bg-[#2a4d44] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1f3a34]/30 active:scale-95"
+              aria-label="Open AI Fashion Designer"
+            >
+              <Sparkles size={20} className="text-[#e9d8a6] transition-transform duration-300 group-hover:rotate-12" />
+              <span className="text-sm font-medium">Design with AI</span>
+
+              {/* New badge */}
+              <span className="absolute -right-1.5 -top-2 rounded-full bg-[#e9d8a6] px-2 py-0.5 text-[10px] font-semibold text-[#1f3a34] shadow ring-2 ring-white">
+                New
+              </span>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Chat dialog */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 flex h-[min(650px,calc(100dvh-48px))] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
-
+        <div
+          role="dialog"
+          aria-label="AI Fashion Designer"
+          className="fixed bottom-4 right-4 z-50 flex h-[min(680px,calc(100dvh-32px))] w-[min(400px,calc(100vw-32px))] flex-col overflow-hidden rounded-[28px] border border-stone-200/80 bg-white shadow-2xl shadow-[#16201d]/20 sm:bottom-6 sm:right-6"
+        >
           {/* Header */}
-          <div className="flex items-center gap-3 bg-gradient-to-r from-pink-600 to-purple-600 px-4 py-4 text-white">
-            <div className="rounded-full bg-white/20 p-2">
-              <Bot size={23} />
-            </div>
+          <div className="flex items-center gap-3 border-b border-stone-100 px-5 py-4">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1f3a34] font-serif text-[15px] text-[#e9d8a6]">
+              B
+            </span>
 
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold">AI Fashion Designer</h3>
-              <p className="text-xs text-pink-100">
-                Your personal style assistant
+              <h3 className="text-[15px] font-medium text-[#16201d]">Boutique designer</h3>
+              <p className="flex items-center gap-1.5 text-xs text-stone-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Online
               </p>
             </div>
 
             <button
               onClick={() => setIsOpen(false)}
-              className="rounded-full p-2 transition hover:bg-white/20"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 hover:text-[#16201d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/40"
               aria-label="Close chat"
             >
-              <X size={21} />
+              <X size={20} />
             </button>
           </div>
 
-          {/* Chat messages */}
-          <div className="flex-1 space-y-4 overflow-y-auto bg-[#fffdfc] p-4">
-
+          {/* Messages */}
+          <div className="flex-1 space-y-4 overflow-y-auto bg-[#fbfbf9] p-4" role="log" aria-live="polite">
             {messages.map((message, index) => {
               const isUser = message.role === "user";
+              const saved = savedImageIds.includes(message.imageUrl);
 
               return (
                 <div
                   key={index}
-                  className={`flex items-start gap-2 ${
-                    isUser ? "justify-end" : "justify-start"
-                  }`}
+                  className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"}`}
                 >
-                  {!isUser && (
-                    <div className="rounded-full bg-purple-100 p-2 text-purple-600">
-                      <Bot size={17} />
-                    </div>
-                  )}
+                  {!isUser && <Avatar />}
 
                   <div
-                    className={`max-w-[85%] rounded-2xl px-3 py-3 text-sm leading-6 ${
+                    className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed ${
                       isUser
-                        ? "rounded-tr-none bg-pink-600 text-white"
-                        : "rounded-tl-none bg-gray-100 text-gray-800"
+                        ? "rounded-[20px] rounded-br-md bg-[#1f3a34] text-white"
+                        : "rounded-[20px] rounded-bl-md border border-stone-200/80 bg-white text-[#16201d] shadow-sm"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap break-words">
-                      {message.content}
-                    </p>
+                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
 
                     {/* Generated outfit image */}
                     {message.imageUrl && (
-  <div className="mt-3">
-    <img
-      src={message.imageUrl}
-      alt="AI generated outfit design"
-      className="w-full rounded-xl border border-gray-200 object-contain"
-    />
+                      <div className="mt-3">
+                        <img
+                          src={message.imageUrl}
+                          alt="AI generated outfit design"
+                          className="w-full rounded-2xl bg-[#e6ece7] object-contain"
+                        />
 
-    <p className="mt-2 text-xs text-gray-500">
-      AI-generated design concept. Final details must be
-      verified by our boutique tailor.
-    </p>
+                        <p className="mt-2 text-xs leading-relaxed text-stone-500">
+                          This is a design concept. Our boutique tailor will check the final details.
+                        </p>
 
-    <button
-      type="button"
-      onClick={() => saveDesign(message)}
-      disabled={
-        savingDesign ||
-        savedImageIds.includes(message.imageUrl)
-      }
-      className="mt-3 w-full rounded-full bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {savedImageIds.includes(message.imageUrl)
-        ? "✓ Design Saved"
-        : savingDesign
-          ? "Saving..."
-          : "♡ Save This Design"}
-    </button>
-  </div>
-)}
+                        <button
+                          type="button"
+                          onClick={() => saveDesign(message)}
+                          disabled={savingDesign || saved}
+                          className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/40 disabled:cursor-not-allowed ${
+                            saved
+                              ? "bg-[#e6ece7] text-[#1f3a34]"
+                              : "border border-[#1f3a34] text-[#1f3a34] hover:bg-[#1f3a34] hover:text-white disabled:opacity-50"
+                          }`}
+                        >
+                          {saved ? (
+                            <>
+                              <Check size={16} /> Design saved
+                            </>
+                          ) : savingDesign ? (
+                            "Saving…"
+                          ) : (
+                            <>
+                              <Heart size={16} /> Save this design
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
-
-                  {isUser && (
-                    <div className="rounded-full bg-pink-100 p-2 text-pink-600">
-                      <User size={17} />
-                    </div>
-                  )}
                 </div>
               );
             })}
 
             {loading && (
-              <div className="flex items-center gap-2">
-                <div className="rounded-full bg-purple-100 p-2 text-purple-600">
-                  <Bot size={17} />
-                </div>
-
-                <div className="flex items-center gap-2 rounded-2xl bg-gray-100 px-3 py-3 text-sm text-gray-600">
-                  <LoaderCircle size={15} className="animate-spin" />
-                  Thinking...
+              <div className="flex items-end gap-2">
+                <Avatar />
+                <div className="flex items-center gap-2 rounded-[20px] rounded-bl-md border border-stone-200/80 bg-white px-4 py-3 text-sm text-stone-500 shadow-sm">
+                  <LoaderCircle size={15} className="animate-spin text-[#1f3a34]" />
+                  Thinking…
                 </div>
               </div>
             )}
 
             {generatingImage && (
-              <div className="flex items-center gap-2">
-                <div className="rounded-full bg-purple-100 p-2 text-purple-600">
-                  <Bot size={17} />
-                </div>
-
-                <div className="flex items-center gap-2 rounded-2xl bg-purple-50 px-3 py-3 text-sm text-purple-700">
-                  <LoaderCircle size={16} className="animate-spin" />
-                  Creating your outfit image...
+              <div className="flex items-end gap-2">
+                <Avatar />
+                <div className="flex items-center gap-2 rounded-[20px] rounded-bl-md bg-[#e6ece7] px-4 py-3 text-sm text-[#1f3a34]">
+                  <LoaderCircle size={15} className="animate-spin" />
+                  Creating your outfit image…
                 </div>
               </div>
             )}
@@ -404,12 +467,12 @@ const saveDesign = async (message) => {
 
           {/* Selected reference image preview */}
           {imagePreview && (
-            <div className="border-t border-gray-200 bg-white px-4 pt-3">
+            <div className="border-t border-stone-100 bg-white px-4 pt-3">
               <div className="relative inline-block">
                 <img
                   src={imagePreview}
                   alt="Selected outfit reference"
-                  className="h-20 w-20 rounded-lg border object-cover"
+                  className="h-20 w-20 rounded-2xl border border-stone-200 object-cover"
                 />
 
                 <button
@@ -422,7 +485,7 @@ const saveDesign = async (message) => {
                       fileInputRef.current.value = "";
                     }
                   }}
-                  className="absolute -right-2 -top-2 rounded-full bg-red-500 p-1 text-white"
+                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#16201d] text-white shadow transition hover:bg-red-600"
                   aria-label="Remove image"
                 >
                   <X size={13} />
@@ -431,79 +494,70 @@ const saveDesign = async (message) => {
             </div>
           )}
 
-          {/* Generate outfit image button */}
-          <div className="border-t border-gray-200 bg-white px-3 pt-3">
+          {/* Generate outfit image */}
+          <div className="border-t border-stone-100 bg-white px-4 pt-3">
             <button
               type="button"
               onClick={() => generateOutfitImage()}
-              disabled={loading || generatingImage || messages.length < 2}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:from-purple-700 hover:to-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={busy || messages.length < 2}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#e9d8a6] px-4 py-3 text-sm font-medium text-[#1f3a34] transition hover:bg-[#f1e3b8] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#e9d8a6]/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {generatingImage ? (
                 <>
                   <LoaderCircle size={17} className="animate-spin" />
-                  Generating outfit...
+                  Generating outfit…
                 </>
               ) : (
                 <>
                   <ImageIcon size={18} />
-                 {hasGeneratedImage ? "Generate Updated Design" : "Generate Outfit Image"}
-                  <Sparkles size={16} />
+                  {hasGeneratedImage ? "Generate updated design" : "Generate outfit image"}
                 </>
               )}
             </button>
           </div>
 
           {/* Message input */}
-          <form
-            onSubmit={sendMessage}
-            className="flex items-center gap-2 bg-white p-3"
-          >
+          <form onSubmit={sendMessage} className="bg-white p-4">
             <input
               ref={fileInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={handleImageSelect}
               className="hidden"
-              disabled={loading || generatingImage}
+              disabled={busy}
             />
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={loading || generatingImage}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600 hover:bg-purple-200 disabled:opacity-50"
-              aria-label="Upload outfit image"
-              title="Upload outfit image"
-            >
-              <Paperclip size={19} />
-            </button>
+            <div className="flex items-center gap-1.5 rounded-full border border-stone-200 bg-white p-1.5 shadow-sm transition focus-within:border-[#1f3a34] focus-within:ring-4 focus-within:ring-[#1f3a34]/10">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-100 hover:text-[#1f3a34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a34]/40 disabled:opacity-50"
+                aria-label="Upload outfit image"
+                title="Upload outfit image"
+              >
+                <Paperclip size={19} />
+              </button>
 
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                imagePreview
-                  ? "Ask about this outfit..."
-                  : "Ask about your outfit..."
-              }
-              disabled={loading || generatingImage}
-              className="min-w-0 flex-1 rounded-full border border-gray-300 px-4 py-3 text-sm outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100"
-            />
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={imagePreview ? "Ask about this outfit" : "Describe your outfit"}
+                aria-label="Message"
+                disabled={busy}
+                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-[#16201d] placeholder-stone-400 outline-none disabled:opacity-60"
+              />
 
-            <button
-              type="submit"
-              disabled={
-                loading ||
-                generatingImage ||
-                (!input.trim() && !selectedImage)
-              }
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pink-600 text-white hover:bg-pink-700 disabled:opacity-50"
-              aria-label="Send message"
-            >
-              <Send size={18} />
-            </button>
+              <button
+                type="submit"
+                disabled={busy || (!input.trim() && !selectedImage)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1f3a34] text-white transition hover:bg-[#2a4d44] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1f3a34]/25 active:scale-95 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
+                aria-label="Send message"
+              >
+                <ArrowUp size={20} />
+              </button>
+            </div>
           </form>
         </div>
       )}

@@ -7,6 +7,7 @@ const links = [
   { name: "Products", path: "/admin/products", icon: "◈" },
   { name: "Categories", path: "/admin/categories", icon: "◇" },
   { name: "Customers", path: "/admin/customers", icon: "◉" },
+  { name: "Custom Requests", path: "/admin/custom-requests", icon: "▣" },
 ];
 
 export default function AdminNavbar() {

@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
 
+const ROSE = "#9d4e5f";
+
 function MyOrders() {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [customOrders, setCustomOrders] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -15,10 +18,20 @@ function MyOrders() {
         navigate("/login");
         return;
       }
-
       try {
-        const response = await api.get("/orders");
-        setOrders(response.data.orders || []);
+        const [ordersResponse, customResponse] = await Promise.all([
+          api.get("/orders"),
+          api.get("/custom-design-requests/my-requests"),
+        ]);
+        setOrders(ordersResponse.data.orders || []);
+        const eligibleCustomOrders = (
+          customResponse.data.requests || []
+        ).filter(
+          (request) =>
+            request.quoteStatus === "ACCEPTED" &&
+            ["ADVANCE_PAID", "FULLY_PAID"].includes(request.paymentStatus)
+        );
+        setCustomOrders(eligibleCustomOrders);
       } catch (err) {
         setError(
           err.response?.data?.message || "Unable to load your orders."
@@ -27,11 +40,10 @@ function MyOrders() {
         setLoading(false);
       }
     };
-
     fetchOrders();
   }, [navigate]);
 
-  /* ─── Status palette (matches forest/amber theme) ─── */
+  /* ─── Order status pill ─── */
   const getStatusMeta = (status) => {
     const map = {
       PENDING: {
@@ -81,6 +93,8 @@ function MyOrders() {
       year: "numeric",
     });
 
+  const totalCount = orders.length + customOrders.length;
+
   /* ───── Loading ───── */
   if (loading) {
     return (
@@ -110,7 +124,7 @@ function MyOrders() {
   }
 
   /* ───── Empty ───── */
-  if (orders.length === 0) {
+  if (totalCount === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f5f3ee] px-6 py-16">
         <div className="relative w-full max-w-md rounded-[32px] border border-[#eae5db] bg-[#fbfaf6] p-9 text-center shadow-[0_20px_60px_-20px_rgba(22,32,29,0.15)]">
@@ -196,71 +210,258 @@ function MyOrders() {
                 View your purchases and track your orders.
               </p>
             </div>
-
             <p className="text-[10.5px] uppercase tracking-[0.22em] text-stone-400">
-              {orders.length} {orders.length === 1 ? "order" : "orders"}
+              {totalCount} {totalCount === 1 ? "order" : "orders"}
             </p>
           </div>
         </header>
 
-        {/* Orders */}
-        <div className="space-y-5">
-          {orders.map((order) => {
-            const meta = getStatusMeta(order.status);
-            const itemCount = order.items?.reduce((t, i) => t + i.quantity, 0) || 0;
+        {/* ───── Regular orders ───── */}
+        {orders.length > 0 && (
+          <section>
+            <div className="mb-4 flex items-center gap-3">
+              <span className="text-[10.5px] italic text-stone-400">01</span>
+              <span className="h-px w-8 bg-stone-200" />
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.28em] text-[#1f3a34]/70">
+                Boutique purchases · {orders.length}
+              </span>
+            </div>
 
-            return (
-              <article
-                key={order.id}
-                className="relative overflow-hidden rounded-[28px] border border-[#eae5db] bg-[#fbfaf6] shadow-[0_20px_60px_-30px_rgba(22,32,29,0.18)] transition-shadow duration-300 hover:shadow-[0_28px_70px_-30px_rgba(22,32,29,0.24)]"
+            <div className="space-y-5">
+              {orders.map((order) => {
+                const meta = getStatusMeta(order.status);
+                const itemCount =
+                  order.items?.reduce((t, i) => t + i.quantity, 0) || 0;
+
+                return (
+                  <article
+                    key={order.id}
+                    className="relative overflow-hidden rounded-[28px] border border-[#eae5db] bg-[#fbfaf6] shadow-[0_20px_60px_-30px_rgba(22,32,29,0.18)] transition-shadow duration-300 hover:shadow-[0_28px_70px_-30px_rgba(22,32,29,0.24)]"
+                  >
+                    <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#1f3a34]/25 to-transparent" />
+
+                    {/* Header */}
+                    <div className="flex flex-col gap-4 border-b border-[#eae5db] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-stone-400">
+                          Order number
+                        </p>
+                        <p className="mt-1 font-serif italic text-[18px] text-[#16201d]">
+                          #{order.orderNumber}
+                        </p>
+                        <p className="mt-2 flex items-center gap-2 text-[12px] text-stone-500">
+                          <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M16 3v4M8 3v4M3 11h18" />
+                          </svg>
+                          {formatDate(order.createdAt)}
+                          <span className="text-stone-300">·</span>
+                          {itemCount} {itemCount === 1 ? "item" : "items"}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col items-start gap-2 sm:items-end">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.18em] ${meta.pill}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+                          {meta.label}
+                        </span>
+                        <p className="font-serif text-[22px] leading-none text-[#16201d]">
+                          ₹{Number(order.total).toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Items */}
+                    <div className="divide-y divide-[#eae5db]">
+                      {order.items?.map((item) => (
+                        <div key={item.id} className="flex gap-4 p-5 sm:p-6">
+                          {item.productImage ? (
+                            <img
+                              src={item.productImage}
+                              alt={item.productName}
+                              className="h-20 w-16 flex-shrink-0 rounded-xl border border-[#eae5db] object-cover"
+                            />
+                          ) : (
+                            <div className="grid h-20 w-16 flex-shrink-0 place-items-center rounded-xl border border-[#eae5db] bg-[#e6ece7] text-[9px] uppercase tracking-wider text-stone-400">
+                              No image
+                            </div>
+                          )}
+
+                          <div className="flex min-w-0 flex-1 flex-col justify-between">
+                            <div>
+                              <p className="line-clamp-1 font-serif text-[16px] leading-tight text-[#16201d]">
+                                {item.productName}
+                              </p>
+                              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-stone-500">
+                                <span>
+                                  <span className="text-stone-400">Qty · </span>
+                                  {item.quantity}
+                                </span>
+                                {item.selectedSize && (
+                                  <span>
+                                    <span className="text-stone-400">Size · </span>
+                                    {item.selectedSize}
+                                  </span>
+                                )}
+                                {item.selectedColor && (
+                                  <span>
+                                    <span className="text-stone-400">Colour · </span>
+                                    {item.selectedColor}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                            <p className="mt-2 font-serif text-[15px] text-[#16201d]">
+                              ₹{Number(item.price).toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Footer */}
+                    <div className="flex flex-col gap-4 border-t border-[#eae5db] bg-white/40 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                      <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px]">
+                        <div className="flex items-center gap-2">
+                          <dt className="uppercase tracking-[0.18em] text-stone-400">
+                            Payment
+                          </dt>
+                          <dd className="text-stone-700">
+                            {order.paymentMethod || "—"}
+                          </dd>
+                        </div>
+                        <span className="hidden h-3 w-px bg-[#eae5db] sm:block" />
+                        <div className="flex items-center gap-2">
+                          <dt className="uppercase tracking-[0.18em] text-stone-400">
+                            Status
+                          </dt>
+                          <dd className="text-stone-700">
+                            {order.paymentStatus || "—"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <Link
+                        to={`/my-orders/${order.id}`}
+                        className="group inline-flex items-center justify-center gap-2 rounded-full border border-[#1f3a34]/30 px-5 py-2.5 text-[12px] font-medium tracking-wide text-[#1f3a34] transition-all duration-300 hover:border-[#1f3a34] hover:bg-[#1f3a34] hover:text-white"
+                      >
+                        View details
+                        <svg
+                          className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          viewBox="0 0 24 24"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ───── Custom outfit orders ───── */}
+        {customOrders.length > 0 && (
+          <section className="mt-12">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="text-[10.5px] italic text-stone-400">
+                {orders.length > 0 ? "02" : "01"}
+              </span>
+              <span className="h-px w-8 bg-stone-200" />
+              <span
+                className="text-[10.5px] font-medium uppercase tracking-[0.28em]"
+                style={{ color: ROSE }}
               >
-                <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#1f3a34]/25 to-transparent" />
+                Made for you · {customOrders.length}
+              </span>
+            </div>
 
-                {/* Order header */}
-                <div className="flex flex-col gap-4 border-b border-[#eae5db] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-stone-400">
-                      Order number
-                    </p>
-                    <p className="mt-1 font-serif italic text-[18px] text-[#16201d]">
-                      #{order.orderNumber}
-                    </p>
-                    <p className="mt-2 flex items-center gap-2 text-[12px] text-stone-500">
-                      <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                        <rect x="3" y="5" width="18" height="16" rx="2" />
-                        <path d="M16 3v4M8 3v4M3 11h18" />
-                      </svg>
-                      {formatDate(order.createdAt)}
-                      <span className="text-stone-300">·</span>
-                      {itemCount} {itemCount === 1 ? "item" : "items"}
-                    </p>
-                  </div>
+            <div className="space-y-5">
+              {customOrders.map((request) => {
+                const isFullyPaid = request.paymentStatus === "FULLY_PAID";
+                const remaining =
+                  Number(request.quotedPrice || 0) -
+                  Number(request.paidAdvance || 0);
 
-                  <div className="flex flex-col items-start gap-2 sm:items-end">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.18em] ${meta.pill}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                      {meta.label}
-                    </span>
-                    <p className="font-serif text-[22px] leading-none text-[#16201d]">
-                      ₹{Number(order.total).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                </div>
+                return (
+                  <article
+                    key={request.id}
+                    className="relative overflow-hidden rounded-[28px] border border-[#eae5db] bg-[#fbfaf6] shadow-[0_20px_60px_-30px_rgba(22,32,29,0.18)] transition-shadow duration-300 hover:shadow-[0_28px_70px_-30px_rgba(22,32,29,0.24)]"
+                  >
+                    <div
+                      className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent to-transparent"
+                      style={{ backgroundColor: ROSE + "30" }}
+                    />
 
-                {/* Items */}
-                <div className="divide-y divide-[#eae5db]">
-                  {order.items?.map((item) => (
-                    <div key={item.id} className="flex gap-4 p-5 sm:p-6">
-                      {item.productImage ? (
+                    {/* Header — same structure as regular orders */}
+                    <div className="flex flex-col gap-4 border-b border-[#eae5db] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                      <div className="min-w-0">
+                        <p
+                          className="text-[10px] font-medium uppercase tracking-[0.22em]"
+                          style={{ color: ROSE }}
+                        >
+                          Custom outfit
+                        </p>
+                        <p className="mt-1 font-serif text-[18px] text-[#16201d]">
+                          {request.savedDesign?.title || "Custom outfit"}
+                        </p>
+                        <p className="mt-2 flex items-center gap-2 text-[12px] text-stone-500">
+                          <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M16 3v4M8 3v4M3 11h18" />
+                          </svg>
+                          {formatDate(request.createdAt)}
+                          <span className="text-stone-300">·</span>
+                          <span className="font-serif italic">
+                            #{String(request.id).slice(0, 6).toUpperCase()}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col items-start gap-2 sm:items-end">
+                        {isFullyPaid ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.18em] text-emerald-800">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            Fully paid
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-medium uppercase tracking-[0.18em]"
+                            style={{
+                              color: ROSE,
+                              borderColor: ROSE + "30",
+                              backgroundColor: "rgba(157,78,95,0.06)",
+                            }}
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: ROSE }}
+                            />
+                            Advance paid
+                          </span>
+                        )}
+                        <p className="font-serif text-[22px] leading-none text-[#16201d]">
+                          ₹{Number(request.quotedPrice || 0).toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Item row — same structure as regular order items */}
+                    <div className="flex gap-4 p-5 sm:p-6">
+                      {request.savedDesign?.imageUrl ? (
                         <img
-                          src={item.productImage}
-                          alt={item.productName}
-                          className="h-20 w-16 flex-shrink-0 rounded-xl border border-[#eae5db] object-cover"
+                          src={request.savedDesign.imageUrl}
+                          alt={request.savedDesign.title}
+                          className="h-24 w-20 flex-shrink-0 rounded-xl border border-[#eae5db] object-cover"
                         />
                       ) : (
-                        <div className="grid h-20 w-16 flex-shrink-0 place-items-center rounded-xl border border-[#eae5db] bg-[#e6ece7] text-[9px] uppercase tracking-wider text-stone-400">
+                        <div className="grid h-24 w-20 flex-shrink-0 place-items-center rounded-xl border border-[#eae5db] bg-[#e6ece7] text-[9px] uppercase tracking-wider text-stone-400">
                           No image
                         </div>
                       )}
@@ -268,83 +469,85 @@ function MyOrders() {
                       <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div>
                           <p className="line-clamp-1 font-serif text-[16px] leading-tight text-[#16201d]">
-                            {item.productName}
+                            {request.savedDesign?.title || "Custom outfit"}
                           </p>
                           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-stone-500">
                             <span>
-                              <span className="text-stone-400">Qty · </span>
-                              {item.quantity}
+                              <span className="text-stone-400">Tailored · </span>
+                              {request.productionStatus
+                                ? request.productionStatus.replaceAll("_", " ").toLowerCase()
+                                : "in progress"}
                             </span>
-                            {item.selectedSize && (
-                              <span>
-                                <span className="text-stone-400">Size · </span>
-                                {item.selectedSize}
-                              </span>
-                            )}
-                            {item.selectedColor && (
-                              <span>
-                                <span className="text-stone-400">Colour · </span>
-                                {item.selectedColor}
+                            {request.productionNotes && (
+                              <span className="line-clamp-1">
+                                <span className="text-stone-400">Note · </span>
+                                {request.productionNotes}
                               </span>
                             )}
                           </p>
                         </div>
-                        <p className="mt-2 font-serif text-[15px] text-[#16201d]">
-                          ₹{Number(item.price).toLocaleString("en-IN")}
+                        <p
+                          className="mt-2 text-[12px] font-medium uppercase tracking-[0.18em]"
+                          style={{ color: isFullyPaid ? "#047857" : ROSE }}
+                        >
+                          {isFullyPaid
+                            ? "✓ Full payment complete"
+                            : `Advance paid · ₹${Number(request.paidAdvance || 0).toLocaleString("en-IN")} · ₹${remaining.toLocaleString("en-IN")} due`}
                         </p>
                       </div>
                     </div>
-                  ))}
-                </div>
 
-                {/* Footer */}
-                <div className="flex flex-col gap-4 border-t border-[#eae5db] bg-white/40 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                  <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px]">
-                    <div className="flex items-center gap-2">
-                      <dt className="text-stone-400 uppercase tracking-[0.18em]">Payment</dt>
-                      <dd className="text-stone-700">
-                        {order.paymentMethod || "—"}
-                      </dd>
-                    </div>
-                    <span className="hidden h-3 w-px bg-[#eae5db] sm:block" />
-                    <div className="flex items-center gap-2">
-                      <dt className="text-stone-400 uppercase tracking-[0.18em]">Status</dt>
-                      <dd className="text-stone-700">
-                        {order.paymentStatus || "—"}
-                      </dd>
-                    </div>
-                  </dl>
+                    {/* Footer — same structure */}
+                    <div className="flex flex-col gap-4 border-t border-[#eae5db] bg-white/40 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                      <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px]">
+                        <div className="flex items-center gap-2">
+                          <dt className="uppercase tracking-[0.18em] text-stone-400">
+                            Quote
+                          </dt>
+                          <dd className="text-stone-700">
+                            {request.quoteStatus || "—"}
+                          </dd>
+                        </div>
+                        <span className="hidden h-3 w-px bg-[#eae5db] sm:block" />
+                        <div className="flex items-center gap-2">
+                          <dt className="uppercase tracking-[0.18em] text-stone-400">
+                            Payment
+                          </dt>
+                          <dd className="text-stone-700">
+                            {request.paymentStatus?.replaceAll("_", " ").toLowerCase() || "—"}
+                          </dd>
+                        </div>
+                      </dl>
 
-                  <Link
-                    to={`/my-orders/${order.id}`}
-                    className="group inline-flex items-center justify-center gap-2 rounded-full border border-[#1f3a34]/30 px-5 py-2.5 text-[12px] font-medium tracking-wide text-[#1f3a34] transition-all duration-300 hover:border-[#1f3a34] hover:bg-[#1f3a34] hover:text-white"
-                  >
-                    View details
-                    <svg
-                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M5 12h14M13 6l6 6-6 6"
-                      />
-                    </svg>
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                      <Link
+                        to={`/my-orders/custom/${request.id}`}
+                        className="group inline-flex items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-[12px] font-medium tracking-wide transition-all duration-300 hover:bg-[#1f3a34] hover:text-white"
+                        style={{ color: "#1f3a34", borderColor: "#1f3a34" + "50" }}
+                      >
+                        View details
+                        <svg
+                          className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          viewBox="0 0 24 24"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Closing line */}
         <div className="mt-16 flex items-center gap-4">
           <span className="h-px flex-1 bg-[#eae5db]" />
           <p className="text-[10px] uppercase tracking-[0.28em] text-stone-400">
-            End of history · {String(orders.length).padStart(2, "0")} orders
+            End of history · {String(totalCount).padStart(2, "0")} orders
           </p>
           <span className="h-px flex-1 bg-[#eae5db]" />
         </div>

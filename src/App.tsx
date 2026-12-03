@@ -1,4 +1,10 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useLocation,
+  Navigate,
+} from "react-router-dom";
 import { CartProvider } from "./context/CartContext";
 import { AlertProvider } from "./context/AlertContext";
 
@@ -26,10 +32,23 @@ import AIDesigner from "./pages/AIDesigner";
 import AIDesignerChat from "./components/AIDesignerChat";
 import SavedDesigns from "./pages/SavedDesigns";
 import AdminCustomRequests from "./pages/admin/AdminCustomRequests";
+import CustomOrderDetails from "./pages/CustomOrderDetails";
 
 function AppContent() {
   const location = useLocation();
   const isAdminPage = location.pathname.startsWith("/admin");
+  const token = localStorage.getItem("token");
+
+  let loggedInUser = null;
+
+  try {
+    loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    loggedInUser = null;
+  }
+
+  const isCustomer =
+    Boolean(token) && loggedInUser?.role === "CUSTOMER";
 
   return (
     <>
@@ -50,11 +69,25 @@ function AppContent() {
         <Route path="/checkout" element={<Checkout />} />
 
         <Route path="/my-orders" element={<MyOrders />} />
+        <Route
+          path="/my-orders/custom/:id"
+          element={<CustomOrderDetails />}
+        />
         <Route path="/my-orders/:id" element={<OrderDetails />} />
 
         {/* AI Designer */}
-        <Route path="/ai-designer" element={<AIDesigner />} />
-        <Route path="/saved-designs" element={<SavedDesigns />} />
+        <Route
+          path="/ai-designer"
+          element={
+            isCustomer ? <AIDesigner /> : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/saved-designs"
+          element={
+            isCustomer ? <SavedDesigns /> : <Navigate to="/login" replace />
+          }
+        />
 
         {/* ───── Admin pages ───── */}
         {/* AdminLayout renders <AdminNavbar /> + <Outlet /> with sidebar offset */}
@@ -74,7 +107,7 @@ function AppContent() {
       </Routes>
 
       {/* ✅ AI chat bubble only on non-admin pages */}
-      {!isAdminPage && <AIDesignerChat />}
+      {!isAdminPage && isCustomer && <AIDesignerChat />}
     </>
   );
 }
